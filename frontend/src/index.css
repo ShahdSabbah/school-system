@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* لوحة الألوان العنابية الداكنة مع درجات الوردي الهادئ والرمادي الدافئ */
+@theme {
+  --color-burgundy: #581828;
+  --color-burgundy-dark: #380d18;
+  --color-burgundy-light: #752338;
+  --color-gold: #c99aa5;
+  --color-gold-light: #f0dfe3;
+  --color-cream: #f6f2f3;
+  --color-cream-dark: #e6dde0;
+  --color-espresso: #1e171a;
+  --color-espresso-muted: #65585e;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-arabic: "Cairo", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-cream);
+  color: var(--color-espresso);
+}
+
+html[dir="rtl"] body,
+html[dir="rtl"] .font-heading {
+  font-family: var(--font-arabic);
+}
+
+.font-heading {
+  font-family: var(--font-serif);
+}
+
+/* خلفية شبكية نقطية ناعمة لصفحة تسجيل الدخول */
+.auth-bg {
+  background-color: #f4eef0;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(88, 24, 40, 0.10) 0%, transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(117, 35, 56, 0.09) 0%, transparent 45%),
+    radial-gradient(rgba(88, 24, 40, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background-color: #ffffff !important;
+  }
+}
