@@ -83,126 +83,62 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* القسم الرئيسي (Hero) مع بطاقة معاينة بصرية للنظام */}
+      {/* القسم الرئيسي (Hero) بتصميم نظيف وهادئ بدون تكرار */}
       <section id="home" className="bg-burgundy-dark text-white relative overflow-hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 lg:py-20 relative z-10 grid lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7">
-            <div className="max-w-2xl space-y-5">
-              <p className="inline-block px-3 py-1 rounded-full bg-white/10 text-gold-light text-xs font-semibold tracking-wide">
-                {t('heroEyebrow')}
-              </p>
-              <h1 className="font-heading text-4xl sm:text-5xl font-bold leading-tight">
-                {t('heroTitle')}
-              </h1>
-              <p className="text-white/75 text-base sm:text-lg leading-relaxed">
-                {t('heroSubtitle')}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link
-                  to={portalPath}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-gold-light text-burgundy-dark text-sm font-bold hover:bg-white transition shadow-sm"
-                >
-                  <span>{user ? t('goToPortal') : t('signIn')}</span>
-                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
-                </Link>
-                <a
-                  href="#courses"
-                  className="px-6 py-3 rounded-lg border border-white/25 text-white text-sm font-semibold hover:bg-white/10 transition"
-                >
-                  {t('exploreCourses')}
-                </a>
-              </div>
-            </div>
-
-            {/* شريط الأرقام الحقيقية من قاعدة البيانات */}
-            <div className="grid grid-cols-3 gap-4 sm:gap-6 max-w-xl mt-12 pt-8 border-t border-white/15">
-              <div>
-                <p className="font-heading text-3xl font-bold text-gold-light tabular-nums">
-                  {loading ? '-' : data.stats.students_count}
-                </p>
-                <p className="text-xs text-white/70 mt-1">{t('students')}</p>
-              </div>
-              <div>
-                <p className="font-heading text-3xl font-bold text-gold-light tabular-nums">
-                  {loading ? '-' : data.stats.teachers_count}
-                </p>
-                <p className="text-xs text-white/70 mt-1">{t('teachers')}</p>
-              </div>
-              <div>
-                <p className="font-heading text-3xl font-bold text-gold-light tabular-nums">
-                  {loading ? '-' : data.stats.courses_count}
-                </p>
-                <p className="text-xs text-white/70 mt-1">{t('courses')}</p>
-              </div>
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 50% 10%, rgba(240, 223, 227, 0.14) 0%, transparent 55%)',
+          }}
+        />
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-20 lg:py-24 relative z-10 text-center">
+          <div className="space-y-5">
+            <p className="inline-block px-3.5 py-1 rounded-full bg-white/10 text-gold-light text-xs font-semibold tracking-wide">
+              {t('heroEyebrow')}
+            </p>
+            <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight">
+              {t('heroTitle')}
+            </h1>
+            <p className="text-white/75 text-base sm:text-lg leading-relaxed max-w-2xl mx-auto">
+              {t('heroSubtitle')}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
+              <Link
+                to={portalPath}
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-lg bg-gold-light text-burgundy-dark text-sm font-bold hover:bg-white transition shadow-sm"
+              >
+                <span>{user ? t('goToPortal') : t('signIn')}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+              </Link>
+              <a
+                href="#courses"
+                className="px-7 py-3 rounded-lg border border-white/25 text-white text-sm font-semibold hover:bg-white/10 transition"
+              >
+                {t('exploreCourses')}
+              </a>
             </div>
           </div>
 
-          {/* بطاقة معاينة بصرية للنظام مرتبطة بالبيانات الحقيقية */}
-          <div className="lg:col-span-5 hidden lg:block">
-            <div className="relative">
-              <div className="absolute -inset-3 rounded-3xl bg-gold-light/10 blur-xl pointer-events-none" />
-              <div className="relative bg-white text-espresso rounded-2xl shadow-2xl border border-white/20 p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-cream-dark">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-burgundy text-gold-light flex items-center justify-center">
-                      <GraduationCap className="w-4 h-4" />
-                    </div>
-                    <span className="font-heading font-bold text-sm">{t('brand')}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-gold-light" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-cream-dark" />
-                    <span className="w-2.5 h-2.5 rounded-full bg-burgundy/40" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl bg-cream border border-cream-dark">
-                    <p className="text-[11px] font-semibold text-espresso-muted uppercase">
-                      {t('students')}
-                    </p>
-                    <p className="font-heading text-2xl font-bold text-burgundy mt-0.5 tabular-nums">
-                      {loading ? '-' : data.stats.students_count}
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-cream border border-cream-dark">
-                    <p className="text-[11px] font-semibold text-espresso-muted uppercase">
-                      {t('courses')}
-                    </p>
-                    <p className="font-heading text-2xl font-bold text-burgundy mt-0.5 tabular-nums">
-                      {loading ? '-' : data.stats.courses_count}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-espresso-muted">
-                    {t('featuredCourses')}
-                  </p>
-                  {(loading ? [] : data.courses.slice(0, 3)).map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between p-2.5 rounded-lg bg-cream/60 border border-cream-dark"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-burgundy" dir="ltr">{c.course_code}</p>
-                        <p className="text-xs font-medium text-espresso truncate" dir="ltr">
-                          {c.course_name}
-                        </p>
-                      </div>
-                      <span className="text-[11px] text-espresso-muted shrink-0 tabular-nums">
-                        {c.students_count} {t('students')}
-                      </span>
-                    </div>
-                  ))}
-                  {loading && (
-                    <div className="space-y-2 animate-pulse">
-                      <div className="h-10 rounded-lg bg-cream-dark/60" />
-                      <div className="h-10 rounded-lg bg-cream-dark/60" />
-                    </div>
-                  )}
-                </div>
-              </div>
+          {/* شريط الأرقام الحقيقية من قاعدة البيانات */}
+          <div className="grid grid-cols-3 gap-4 sm:gap-8 max-w-lg mx-auto mt-14 pt-8 border-t border-white/15">
+            <div>
+              <p className="font-heading text-3xl sm:text-4xl font-bold text-gold-light tabular-nums">
+                {loading ? '-' : data.stats.students_count}
+              </p>
+              <p className="text-xs text-white/70 mt-1">{t('students')}</p>
+            </div>
+            <div>
+              <p className="font-heading text-3xl sm:text-4xl font-bold text-gold-light tabular-nums">
+                {loading ? '-' : data.stats.teachers_count}
+              </p>
+              <p className="text-xs text-white/70 mt-1">{t('teachers')}</p>
+            </div>
+            <div>
+              <p className="font-heading text-3xl sm:text-4xl font-bold text-gold-light tabular-nums">
+                {loading ? '-' : data.stats.courses_count}
+              </p>
+              <p className="text-xs text-white/70 mt-1">{t('courses')}</p>
             </div>
           </div>
         </div>

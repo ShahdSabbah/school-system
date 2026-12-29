@@ -1,18 +1,80 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Globe, GraduationCap, KeyRound, LogOut, Menu, X } from 'lucide-react';
+import { Bell, CheckCircle2, Globe, GraduationCap, KeyRound, LogOut, Menu, X } from 'lucide-react';
+import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import ChangePasswordModal from './ChangePasswordModal';
 
-// الهيكل المشترك للوحات التحكم مع دعم الاتجاهين RTL / LTR وزر تبديل اللغة
+// الهيكل المشترك للوحات التحكم مع دعم الاتجاهين RTL / LTR وزر تبديل اللغة وجرس الإشعارات
 export default function DashboardLayout({ title, subtitleKey, navItems }) {
   const { user, logout } = useAuth();
-  const { isRtl, toggleLanguage, t } = useLanguage();
+  const { isRtl, toggleLanguage, t, lang } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef(null);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const notificationsPath =
+    user?.role === 'admin'
+      ? '/admin/notifications'
+      : user?.role === 'teacher'
+        ? '/teacher/notifications'
+        : '/student/notifications';
+
+  // جلب قائمة الإشعارات لعرض العداد وآخر الإشعارات داخل القائمة المنسدلة للجرس
+  const fetchNotifications = useCallback(() => {
+    if (!user) return;
+    api
+      .get('/notifications')
+      .then((res) => {
+        setNotifications(res.data.data || []);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  useEffect(() => {
+    fetchNotifications();
+    const handleUpdate = () => fetchNotifications();
+    window.addEventListener('notifications:updated', handleUpdate);
+    const interval = window.setInterval(fetchNotifications, 30000);
+    return () => {
+      window.removeEventListener('notifications:updated', handleUpdate);
+      window.clearInterval(interval);
+    };
+  }, [fetchNotifications, location.pathname]);
+
+  // إغلاق القائمة المنسدلة للجرس عند الضغط خارجها
+  useEffect(() => {
+    if (!bellOpen) return;
+    const handleOutside = (e) => {
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setBellOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [bellOpen]);
+
+  const handleQuickMarkRead = async (id) => {
+    try {
+      await api.patch(`/notifications/${id}/read`);
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, is_read: true } : item))
+      );
+      window.dispatchEvent(new Event('notifications:updated'));
+    } catch {
+      // تجاهل خطأ التحديث غير الحرج
+    }
+  };
+
+  const badgeLabel = unreadCount > 9 ? '9+' : String(unreadCount);
+  const recentNotifications = notifications.slice(0, 5);
 
   const activeItem = navItems.find((item) =>
     item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
@@ -72,6 +134,7 @@ export default function DashboardLayout({ title, subtitleKey, navItems }) {
         <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const isNotificationsItem = item.labelKey === 'notifications';
             return (
               <NavLink
                 key={item.to}
@@ -79,15 +142,22 @@ export default function DashboardLayout({ title, subtitleKey, navItems }) {
                 end={item.end}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition ${
+                  `flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition ${
                     isActive
                       ? 'bg-gold-light text-burgundy-dark shadow-sm font-semibold'
                       : 'text-white/80 hover:bg-white/10 hover:text-white'
                   }`
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{t(item.labelKey)}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t(item.labelKey)}</span>
+                </span>
+                {isNotificationsItem && unreadCount > 0 && (
+                  <span className="px-1.5 min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums shadow-xs">
+                    {badgeLabel}
+                  </span>
+                )}
               </NavLink>
             );
           })}
@@ -128,6 +198,84 @@ export default function DashboardLayout({ title, subtitleKey, navItems }) {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* زر جرس الإشعارات في الهيدر مع قائمة منسدلة لآخر الإشعارات */}
+            <div ref={bellRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setBellOpen((prev) => !prev)}
+                className="relative p-2 rounded-lg border border-cream-dark bg-white text-burgundy hover:border-burgundy/40 hover:bg-cream transition cursor-pointer"
+                title={t('notifications')}
+                aria-label={t('notifications')}
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums ring-2 ring-white">
+                    {badgeLabel}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute end-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-cream-dark shadow-xl overflow-hidden z-50 toast-slide-in">
+                  <div className="px-4 py-3 border-b border-cream-dark bg-cream/50 flex items-center justify-between">
+                    <h4 className="font-semibold text-sm text-espresso">{t('notifications')}</h4>
+                    {unreadCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-burgundy/10 text-burgundy text-[11px] font-semibold tabular-nums">
+                        {unreadCount} {lang === 'ar' ? 'جديد' : 'new'}
+                      </span>
+                    )}
+                  </div>
+
+                  {recentNotifications.length === 0 ? (
+                    <p className="px-4 py-8 text-center text-xs text-espresso-muted">
+                      {t('noNotificationsFound')}
+                    </p>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto divide-y divide-cream-dark/60">
+                      {recentNotifications.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`px-4 py-3 transition ${
+                            item.is_read ? 'bg-white' : 'bg-gold-light/25'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-xs font-semibold text-espresso leading-snug">
+                              {item.title}
+                            </p>
+                            {!item.is_read && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickMarkRead(item.id)}
+                                className="text-burgundy hover:bg-burgundy/10 p-1 rounded shrink-0 cursor-pointer"
+                                title={t('markRead')}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-espresso-muted line-clamp-2 mt-1">
+                            {item.message}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBellOpen(false);
+                      navigate(notificationsPath);
+                    }}
+                    className="w-full px-4 py-2.5 text-center text-xs font-semibold text-burgundy bg-cream/40 hover:bg-cream border-t border-cream-dark transition cursor-pointer"
+                  >
+                    {lang === 'ar' ? 'عرض كل الإشعارات' : 'View all notifications'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* زر التبديل بين الإنجليزية والعربية مع قلب اتجاه الصفحة */}
             <button
               type="button"

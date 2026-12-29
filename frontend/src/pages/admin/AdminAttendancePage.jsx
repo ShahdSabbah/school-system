@@ -1,20 +1,21 @@
-import { useEffect, useState } from 'react';
-import { CalendarCheck, CheckCircle2, Clock, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarCheck, CheckCircle2, ChevronDown, Clock, XCircle } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
-import { CardsSkeleton, TableSkeleton } from '../../components/TableSkeleton';
+import { CardsSkeleton } from '../../components/TableSkeleton';
 
-// صفحة تقارير الحضور والغياب العامة للمدير مع دعم الفلترة حسب المادة والتاريخ والحالة
+// صفحة تقارير الحضور والغياب للمدير مجمعة حسب المادة (Accordion) مع الفلاتر
 export default function AdminAttendancePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [courses, setCourses] = useState([]);
   const [records, setRecords] = useState([]);
   const [summary, setSummary] = useState(null);
   const [filters, setFilters] = useState({ course_id: '', date: '', status: '' });
   const [loading, setLoading] = useState(true);
+  const [expandedCourseIds, setExpandedCourseIds] = useState({});
 
   useEffect(() => {
-    api.get('/admin/courses').then((res) => setCourses(res.data.data || [])).catch(() => {});
+    api.get('/admin/courses', { params: { per_page: 200 } }).then((res) => setCourses(res.data.data || [])).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -33,6 +34,57 @@ export default function AdminAttendancePage() {
       })
       .finally(() => setLoading(false));
   }, [filters.course_id, filters.date, filters.status]);
+
+  // تجميع سجلات الحضور حسب المادة وحساب نسبة الحضور والعدادات لكل مادة
+  const groupedByCourse = useMemo(() => {
+    const map = new Map();
+
+    records.forEach((r) => {
+      const courseId = r.course?.id ?? 'unknown';
+      if (!map.has(courseId)) {
+        map.set(courseId, {
+          courseId,
+          courseCode: r.course?.course_code || '-',
+          courseName: r.course?.course_name || '-',
+          present: 0,
+          absent: 0,
+          late: 0,
+          rows: [],
+        });
+      }
+      const group = map.get(courseId);
+      group.rows.push(r);
+      if (r.status === 'present') group.present += 1;
+      else if (r.status === 'absent') group.absent += 1;
+      else if (r.status === 'late') group.late += 1;
+    });
+
+    return Array.from(map.values())
+      .map((g) => {
+        const total = g.rows.length;
+        const rate = total > 0 ? Math.round(((g.present + g.late) / total) * 100) : 0;
+        return { ...g, total, rate };
+      })
+      .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+  }, [records]);
+
+  // فتح أول مادة تلقائياً (أو كل المواد عند اختيار مادة واحدة من الفلتر)
+  useEffect(() => {
+    if (groupedByCourse.length === 0) return;
+    if (filters.course_id) {
+      const next = {};
+      groupedByCourse.forEach((g) => {
+        next[g.courseId] = true;
+      });
+      setExpandedCourseIds(next);
+    } else {
+      setExpandedCourseIds({ [groupedByCourse[0].courseId]: true });
+    }
+  }, [groupedByCourse.length, filters.course_id]);
+
+  const toggleGroup = (courseId) => {
+    setExpandedCourseIds((prev) => ({ ...prev, [courseId]: !prev[courseId] }));
+  };
 
   const badgeStyles = {
     present: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
@@ -139,49 +191,100 @@ export default function AdminAttendancePage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-cream-dark shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-start">
-            <thead className="bg-cream/80 text-espresso-muted text-[11px] font-semibold uppercase tracking-wider">
-              <tr>
-                <th className="px-5 py-3 text-start">{t('date')}</th>
-                <th className="px-5 py-3 text-start">{t('student')}</th>
-                <th className="px-5 py-3 text-start">{t('course')}</th>
-                <th className="px-5 py-3 text-center">{t('status')}</th>
-                <th className="px-5 py-3 text-start">{t('notes')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cream-dark">
-              {loading ? (
-                <TableSkeleton rows={5} columns={5} />
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-10 text-center text-espresso-muted">
-                    {t('noAttendanceRecords')}
-                  </td>
-                </tr>
-              ) : (
-                records.map((r) => (
-                  <tr key={r.id} className="hover:bg-cream/40">
-                    <td className="px-5 py-3.5 tabular-nums">{r.attendance_date?.slice(0, 10)}</td>
-                    <td className="px-5 py-3.5 font-medium text-espresso">{r.student?.name}</td>
-                    <td className="px-5 py-3.5" dir="ltr">
-                      <span className="font-semibold text-burgundy">{r.course?.course_code}</span>{' '}
-                      - {r.course?.course_name}
-                    </td>
-                    <td className="px-5 py-3.5 text-center">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeStyles[r.status] || ''}`}>
-                        {t(r.status)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-espresso-muted">{r.notes || '-'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {/* بطاقات الحضور مجمعة حسب المادة وقابلة للطي */}
+      {loading ? (
+        <div className="space-y-3 animate-pulse">
+          <div className="h-20 rounded-xl bg-cream-dark/60" />
+          <div className="h-20 rounded-xl bg-cream-dark/60" />
         </div>
-      </div>
+      ) : groupedByCourse.length === 0 ? (
+        <div className="bg-white rounded-xl border border-cream-dark shadow-xs p-10 text-center text-espresso-muted text-sm">
+          {t('noAttendanceRecords')}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groupedByCourse.map((group) => {
+            const isOpen = Boolean(expandedCourseIds[group.courseId]);
+            return (
+              <div
+                key={group.courseId}
+                className="bg-white rounded-xl border border-cream-dark shadow-xs overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.courseId)}
+                  className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-cream/40 transition cursor-pointer text-start"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="px-2.5 py-1 rounded-md bg-burgundy/10 text-burgundy text-xs font-bold shrink-0" dir="ltr">
+                      {group.courseCode}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-heading text-base font-bold text-espresso truncate" dir="ltr">
+                        {group.courseName}
+                      </p>
+                      <p className="text-xs text-espresso-muted tabular-nums">
+                        {group.total} {lang === 'ar' ? 'سجل' : 'records'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <span className="px-2.5 py-1 rounded-full bg-burgundy text-white text-xs font-bold tabular-nums">
+                      {group.rate}%
+                    </span>
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">
+                      {t('present')}: {group.present}
+                    </span>
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-200 tabular-nums">
+                      {t('absent')}: {group.absent}
+                    </span>
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 tabular-nums">
+                      {t('late')}: {group.late}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-espresso-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="border-t border-cream-dark overflow-x-auto">
+                    <table className="w-full text-sm text-start">
+                      <thead className="bg-cream/60 text-espresso-muted text-[11px] font-semibold uppercase tracking-wider">
+                        <tr>
+                          <th className="px-5 py-2.5 text-start">{t('date')}</th>
+                          <th className="px-5 py-2.5 text-start">{t('student')}</th>
+                          <th className="px-5 py-2.5 text-center">{t('status')}</th>
+                          <th className="px-5 py-2.5 text-start">{t('notes')}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-cream-dark">
+                        {group.rows.map((r) => (
+                          <tr key={r.id} className="hover:bg-cream/30">
+                            <td className="px-5 py-3 tabular-nums" dir="ltr">
+                              {r.attendance_date?.slice(0, 10)}
+                            </td>
+                            <td className="px-5 py-3 font-medium text-espresso">{r.student?.name}</td>
+                            <td className="px-5 py-3 text-center">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${badgeStyles[r.status] || ''}`}
+                              >
+                                {t(r.status)}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3 text-espresso-muted">{r.notes || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

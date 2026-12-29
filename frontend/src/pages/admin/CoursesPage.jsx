@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Search, Trash2, UserCheck } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import Modal from '../../components/Modal';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
@@ -11,12 +13,17 @@ const emptyForm = {
   description: '',
   credit_hours: 3,
   teacher_id: '',
+  status: 'active',
 };
 
-// صفحة إدارة المواد الدراسية وتعيين المعلمين
+// صفحة إدارة المواد الدراسية وتعيين المعلمين والتحكم بحالة المادة
 export default function CoursesPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [courses, setCourses] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
   const [teachers, setTeachers] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -26,30 +33,30 @@ export default function CoursesPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const fetchData = async (query = search) => {
+  const fetchData = async (targetPage = page, query = search) => {
     setLoading(true);
     try {
       const [coursesRes, teachersRes] = await Promise.all([
-        api.get('/admin/courses', { params: { search: query || undefined } }),
-        api.get('/admin/teachers', { params: { page: 1 } }),
+        api.get('/admin/courses', { params: { page: targetPage, search: query || undefined } }),
+        api.get('/admin/teachers', { params: { per_page: 200 } }),
       ]);
       setCourses(coursesRes.data.data || []);
+      setMeta(coursesRes.data.meta || null);
       setTeachers(teachersRes.data.data || []);
     } catch {
-      setError('Failed to load courses.');
+      toast.error('Failed to load courses.');
     } finally {
       setLoading(false);
     }
   };
 
+  // بحث فوري عند الكتابة مع تأخير بسيط (Debounce) لتقليل الطلبات على السيرفر
   useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    fetchData(search);
-  };
+    const timer = window.setTimeout(() => {
+      fetchData(page, search);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [page, search]);
 
   const openCreate = () => {
     setEditing(null);
@@ -66,6 +73,7 @@ export default function CoursesPage() {
       description: course.description || '',
       credit_hours: course.credit_hours || 3,
       teacher_id: course.teacher_id || '',
+      status: course.status || 'active',
     });
     setError('');
     setModalOpen(true);
@@ -85,15 +93,19 @@ export default function CoursesPage() {
 
       if (editing) {
         await api.put(`/admin/courses/${editing.id}`, payload);
+        toast.success(lang === 'ar' ? 'تم تحديث بيانات المادة بنجاح.' : 'Course updated successfully.');
       } else {
         await api.post('/admin/courses', payload);
+        toast.success(lang === 'ar' ? 'تم إنشاء المادة بنجاح.' : 'Course created successfully.');
       }
 
       setModalOpen(false);
       fetchData(search);
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setError(errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.');
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -104,43 +116,91 @@ export default function CoursesPage() {
       await api.patch(`/admin/courses/${courseId}/assign-teacher`, {
         teacher_id: teacherId ? Number(teacherId) : null,
       });
+      toast.success(lang === 'ar' ? 'تم تحديث المعلم المسؤول.' : 'Teacher assignment updated.');
       fetchData(search);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to assign teacher.');
+      toast.error(err.response?.data?.message || 'Failed to assign teacher.');
+    }
+  };
+
+  const handleStatusChange = async (course, newStatus) => {
+    try {
+      await api.put(`/admin/courses/${course.id}`, { status: newStatus });
+      if (newStatus === 'disabled') {
+        toast.warning(
+          lang === 'ar'
+            ? 'تم تعطيل المادة وإشعار الأستاذ والطلاب المسجلين.'
+            : 'Course disabled. Teacher and enrolled students have been notified.'
+        );
+      } else {
+        toast.success(lang === 'ar' ? 'تم إعادة تفعيل المادة.' : 'Course activated successfully.');
+      }
+      fetchData(search);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update course status.');
     }
   };
 
   const handleDelete = async (course) => {
-    if (!window.confirm(`Delete course "${course.course_name}"?`)) return;
+    const hasStudents = (course.students_count ?? 0) > 0;
+    const accepted = await confirm({
+      title: hasStudents
+        ? lang === 'ar'
+          ? 'تعطيل المادة الدراسية'
+          : 'Disable Course'
+        : lang === 'ar'
+          ? 'حذف المادة الدراسية'
+          : 'Delete Course',
+      message: hasStudents
+        ? lang === 'ar'
+          ? `المادة "${course.course_name}" فيها طلاب مسجلون. سيتم تحويلها إلى معطلة وإرسال إشعار للأستاذ والطلاب. هل تريد المتابعة؟`
+          : `"${course.course_name}" has enrolled students. It will be marked as disabled and notifications will be sent to the teacher and enrolled students.`
+        : lang === 'ar'
+          ? `هل أنت متأكد من حذف المادة "${course.course_name}"؟`
+          : `Are you sure you want to delete "${course.course_name}"?`,
+      confirmText: hasStudents
+        ? lang === 'ar'
+          ? 'تعطيل وإشعار'
+          : 'Disable & Notify'
+        : lang === 'ar'
+          ? 'حذف'
+          : 'Delete',
+      variant: hasStudents ? 'warning' : 'danger',
+    });
+    if (!accepted) return;
     try {
-      await api.delete(`/admin/courses/${course.id}`);
+      const res = await api.delete(`/admin/courses/${course.id}`);
+      if (res.data?.disabled) {
+        toast.warning(
+          lang === 'ar'
+            ? 'المادة فيها طلاب مسجلون، لذلك تم تحويلها إلى Disabled وإشعار الأستاذ والطلاب.'
+            : res.data.message
+        );
+      } else {
+        toast.success(lang === 'ar' ? 'تم حذف المادة بنجاح.' : 'Course deleted successfully.');
+      }
       fetchData(search);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete course.');
+      toast.error(err.response?.data?.message || 'Failed to delete course.');
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <form onSubmit={handleSearch} className="flex items-center gap-2 w-full sm:max-w-sm">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder={t('searchCoursesPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-white border border-cream-dark text-espresso text-sm font-medium hover:border-burgundy/40 hover:text-burgundy transition"
-          >
-            {t('search')}
-          </button>
-        </form>
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={t('searchCoursesPlaceholder')}
+            value={search}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
+            className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+          />
+        </div>
 
         <button
           type="button"
@@ -162,21 +222,22 @@ export default function CoursesPage() {
                 <th className="px-5 py-3 text-center">{t('credits')}</th>
                 <th className="px-5 py-3 text-start">{t('assignedTeacher')}</th>
                 <th className="px-5 py-3 text-center">{t('students')}</th>
+                <th className="px-5 py-3 text-center">{t('status')}</th>
                 <th className="px-5 py-3 text-end">{t('actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-dark">
               {loading ? (
-                <TableSkeleton rows={4} columns={6} />
+                <TableSkeleton rows={4} columns={7} />
               ) : courses.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-espresso-muted">
+                  <td colSpan={7} className="px-5 py-10 text-center text-espresso-muted">
                     {t('noCoursesFound')}
                   </td>
                 </tr>
               ) : (
                 courses.map((c) => (
-                  <tr key={c.id} className="hover:bg-cream/40">
+                  <tr key={c.id} className={c.status === 'disabled' ? 'bg-red-50/30 hover:bg-red-50/50' : 'hover:bg-cream/40'}>
                     <td className="px-5 py-3.5 font-semibold text-burgundy">{c.course_code}</td>
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-espresso">{c.course_name}</p>
@@ -203,6 +264,20 @@ export default function CoursesPage() {
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-center tabular-nums">{c.students_count ?? 0}</td>
+                    <td className="px-5 py-3.5 text-center">
+                      <select
+                        value={c.status || 'active'}
+                        onChange={(e) => handleStatusChange(c, e.target.value)}
+                        className={`px-2.5 py-1 rounded-full text-xs font-semibold border cursor-pointer focus:outline-none ${
+                          c.status === 'disabled'
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        <option value="active">{t('active')}</option>
+                        <option value="disabled">{lang === 'ar' ? 'معطلة' : 'Disabled'}</option>
+                      </select>
+                    </td>
                     <td className="px-5 py-3.5 text-end space-x-1">
                       <button
                         type="button"
@@ -227,6 +302,35 @@ export default function CoursesPage() {
             </tbody>
           </table>
         </div>
+
+        {meta && meta.last_page > 1 && (
+          <div className="px-5 py-3 border-t border-cream-dark flex items-center justify-between text-sm">
+            <span className="text-espresso-muted">
+              {t('pageOf')
+                .replace('{current}', meta.current_page)
+                .replace('{last}', meta.last_page)
+                .replace('{total}', meta.total)}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={meta.current_page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="px-3 py-1 rounded border border-cream-dark disabled:opacity-40 hover:bg-cream"
+              >
+                {t('previous')}
+              </button>
+              <button
+                type="button"
+                disabled={meta.current_page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1 rounded border border-cream-dark disabled:opacity-40 hover:bg-cream"
+              >
+                {t('next')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <Modal
@@ -303,6 +407,20 @@ export default function CoursesPage() {
               className="w-full px-3 py-2 rounded-lg border border-cream-dark focus:outline-none focus:ring-2 focus:ring-burgundy/30"
             />
           </div>
+
+          {editing && (
+            <div>
+              <label className="block text-sm font-medium mb-1">{t('status')}</label>
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+              >
+                <option value="active">{t('active')}</option>
+                <option value="disabled">{lang === 'ar' ? 'معطلة (Disabled)' : 'Disabled'}</option>
+              </select>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-cream-dark">
             <button

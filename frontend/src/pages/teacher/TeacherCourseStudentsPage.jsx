@@ -3,13 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Save } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import Modal from '../../components/Modal';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
 // صفحة عرض طلاب المادة ورصد أو تعديل علاماتهم (Midterm, Practical, Final)
 export default function TeacherCourseStudentsPage() {
   const { courseId } = useParams();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const [course, setCourse] = useState(null);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -69,12 +71,13 @@ export default function TeacherCourseStudentsPage() {
         academic_year: selected.academic_year,
       });
       setSelected(null);
+      toast.success(lang === 'ar' ? 'تم حفظ علامة الطالب بنجاح.' : 'Student grade saved successfully.');
       fetchRoster();
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setModalError(
-        errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Failed to save grade.'
-      );
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Failed to save grade.';
+      setModalError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }

@@ -27,6 +27,8 @@ class UpdateCourseRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'credit_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:12'],
             'teacher_id' => ['nullable', 'integer', 'exists:teachers,id'],
+            // السماح للأدمن فقط بتغيير حالة المادة بين active و disabled
+            'status' => ['sometimes', 'required', 'in:active,disabled'],
         ];
     }
 }

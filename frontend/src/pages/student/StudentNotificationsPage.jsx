@@ -22,6 +22,7 @@ export default function StudentNotificationsPage() {
       setNotifications((prev) =>
         prev.map((item) => (item.id === id ? { ...item, is_read: true } : item))
       );
+      window.dispatchEvent(new Event('notifications:updated'));
     } catch {
       // تجاهل خطأ التحديث غير الحرج
     }

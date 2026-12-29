@@ -14,6 +14,10 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * بوابة الطالب لعرض المواد والعلامات والجدول والحضور وتحميل المذكرات.
+ * برمجة وتطوير الباك إند: شهد صباح (Shahd Sabbah)
+ */
 class PortalController extends Controller
 {
     // عرض الملف الشخصي والبيانات الأكاديمية للطالب الحالي
@@ -55,6 +59,7 @@ class PortalController extends Controller
                 'course_name' => $course->course_name,
                 'description' => $course->description,
                 'credit_hours' => $course->credit_hours,
+                'status' => $course->status ?? 'active',
                 'teacher' => $course->teacher ? [
                     'id' => $course->teacher->id,
                     'name' => $course->teacher->name,

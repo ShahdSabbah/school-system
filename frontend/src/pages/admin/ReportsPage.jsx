@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Download, Printer } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import { TableSkeleton } from '../../components/TableSkeleton';
 import PrintHeader from '../../components/PrintHeader';
 
 // صفحة تقارير العلامات مع الفلترة وتصدير CSV / Excel والطباعة
 export default function ReportsPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const [grades, setGrades] = useState([]);
   const [courses, setCourses] = useState([]);
   const [filters, setFilters] = useState({ course_id: '', semester: '', academic_year: '' });
@@ -16,7 +18,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     api
-      .get('/admin/courses')
+      .get('/admin/courses', { params: { per_page: 200 } })
       .then((res) => setCourses(res.data.data || []))
       .catch(() => {});
   }, []);
@@ -55,8 +57,9 @@ export default function ReportsPage() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      toast.success(lang === 'ar' ? 'تم تصدير التقرير بنجاح.' : 'CSV report exported successfully.');
     } catch {
-      alert('Failed to export CSV report.');
+      toast.error(lang === 'ar' ? 'فشل تصدير ملف التقرير.' : 'Failed to export CSV report.');
     } finally {
       setExporting(false);
     }

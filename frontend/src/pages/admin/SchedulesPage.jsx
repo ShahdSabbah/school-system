@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react';
 import { CalendarDays, Plus, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
-// صفحة إدارة الجدول الدراسي الأسبوعي للمواد
+// صفحة إدارة الجدول الدراسي الأسبوعي للمواد مع منع تعارض المواعيد
 export default function SchedulesPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [schedules, setSchedules] = useState([]);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,7 +23,6 @@ export default function SchedulesPage() {
     end_time: '10:00',
     room_location: '',
   });
-  const [status, setStatus] = useState({ type: '', text: '' });
   const [saving, setSaving] = useState(false);
 
   const fetchData = async () => {
@@ -27,12 +30,12 @@ export default function SchedulesPage() {
     try {
       const [schRes, coRes] = await Promise.all([
         api.get('/admin/schedules'),
-        api.get('/admin/courses'),
+        api.get('/admin/courses', { params: { status: 'active', per_page: 200 } }),
       ]);
       setSchedules(schRes.data.data || []);
       setCourses(coRes.data.data || []);
     } catch {
-      setStatus({ type: 'error', text: 'Failed to load schedules.' });
+      toast.error('Failed to load schedules.');
     } finally {
       setLoading(false);
     }
@@ -45,34 +48,40 @@ export default function SchedulesPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
-    setStatus({ type: '', text: '' });
 
     try {
       await api.post('/admin/schedules', {
         ...form,
         course_id: Number(form.course_id),
       });
-      setStatus({ type: 'success', text: t('scheduleAddedSuccess') });
+      toast.success(t('scheduleAddedSuccess'));
       setForm({ ...form, room_location: '' });
       fetchData();
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setStatus({
-        type: 'error',
-        text: errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Failed to add slot.',
-      });
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Failed to add slot.';
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this schedule slot?')) return;
+    const accepted = await confirm({
+      title: lang === 'ar' ? 'حذف موعد الحصة' : 'Delete Schedule Slot',
+      message:
+        lang === 'ar'
+          ? 'هل أنت متأكد من حذف هذا الموعد من الجدول الدراسي؟'
+          : 'Are you sure you want to delete this schedule slot?',
+      confirmText: lang === 'ar' ? 'حذف' : 'Delete',
+    });
+    if (!accepted) return;
     try {
       await api.delete(`/admin/schedules/${id}`);
+      toast.success(lang === 'ar' ? 'تم حذف الموعد بنجاح.' : 'Schedule slot deleted.');
       fetchData();
     } catch {
-      alert('Failed to delete slot.');
+      toast.error('Failed to delete slot.');
     }
   };
 
@@ -83,18 +92,6 @@ export default function SchedulesPage() {
           <CalendarDays className="w-5 h-5 text-burgundy" />
           <h3 className="font-heading text-lg font-bold text-espresso">{t('addScheduleSlot')}</h3>
         </div>
-
-        {status.text && (
-          <div
-            className={`mb-4 p-3 rounded-lg text-sm border ${
-              status.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'bg-red-50 border-red-200 text-red-700'
-            }`}
-          >
-            {status.text}
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <div className="lg:col-span-2">

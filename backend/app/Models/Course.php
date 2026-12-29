@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'description',
     'credit_hours',
     'teacher_id',
+    'status',
 ])]
 class Course extends Model
 {

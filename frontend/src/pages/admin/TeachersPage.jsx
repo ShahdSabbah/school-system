@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import Modal from '../../components/Modal';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
@@ -17,7 +19,9 @@ const emptyForm = {
 
 // صفحة إدارة المعلمين (عرض، بحث، إضافة، تعديل، وحذف)
 export default function TeachersPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [teachers, setTeachers] = useState([]);
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
@@ -38,21 +42,19 @@ export default function TeachersPage() {
       setTeachers(res.data.data || []);
       setMeta(res.data.meta || null);
     } catch {
-      setError('Failed to load teachers.');
+      toast.error('Failed to load teachers.');
     } finally {
       setLoading(false);
     }
   };
 
+  // بحث فوري عند الكتابة مع تأخير بسيط (Debounce)
   useEffect(() => {
-    fetchTeachers(page, search);
-  }, [page]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setPage(1);
-    fetchTeachers(1, search);
-  };
+    const timer = window.setTimeout(() => {
+      fetchTeachers(page, search);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [page, search]);
 
   const openCreate = () => {
     setEditing(null);
@@ -87,51 +89,59 @@ export default function TeachersPage() {
 
       if (editing) {
         await api.put(`/admin/teachers/${editing.id}`, payload);
+        toast.success(lang === 'ar' ? 'تم تحديث بيانات المعلم بنجاح.' : 'Teacher updated successfully.');
       } else {
         await api.post('/admin/teachers', payload);
+        toast.success(lang === 'ar' ? 'تم إضافة المعلم بنجاح.' : 'Teacher created successfully.');
       }
 
       setModalOpen(false);
       fetchTeachers(page, search);
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setError(errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.');
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (teacher) => {
-    if (!window.confirm(`Delete teacher "${teacher.name}"?`)) return;
+    const accepted = await confirm({
+      title: lang === 'ar' ? 'حذف المعلم' : 'Delete Teacher',
+      message:
+        lang === 'ar'
+          ? `هل أنت متأكد من حذف المعلم "${teacher.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+          : `Are you sure you want to delete teacher "${teacher.name}"? This action cannot be undone.`,
+      confirmText: lang === 'ar' ? 'حذف' : 'Delete',
+    });
+    if (!accepted) return;
     try {
       await api.delete(`/admin/teachers/${teacher.id}`);
+      toast.success(lang === 'ar' ? 'تم حذف المعلم بنجاح.' : 'Teacher deleted successfully.');
       fetchTeachers(page, search);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete teacher.');
+      toast.error(err.response?.data?.message || 'Failed to delete teacher.');
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <form onSubmit={handleSearch} className="flex items-center gap-2 w-full sm:max-w-sm">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder={t('searchTeachersPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-white border border-cream-dark text-espresso text-sm font-medium hover:border-burgundy/40 hover:text-burgundy transition"
-          >
-            {t('search')}
-          </button>
-        </form>
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={t('searchTeachersPlaceholder')}
+            value={search}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
+            className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+          />
+        </div>
 
         <button
           type="button"
@@ -245,7 +255,7 @@ export default function TeachersPage() {
         onClose={() => setModalOpen(false)}
         title={editing ? t('editTeacher') : t('addNewTeacher')}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           {error && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
               {error}
@@ -267,6 +277,8 @@ export default function TeachersPage() {
               <label className="block text-sm font-medium mb-1">{t('username')}</label>
               <input
                 type="text"
+                name="teacher_username"
+                autoComplete="off"
                 required
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
@@ -280,6 +292,8 @@ export default function TeachersPage() {
               <label className="block text-sm font-medium mb-1">{t('email')}</label>
               <input
                 type="email"
+                name="teacher_email"
+                autoComplete="off"
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -292,6 +306,8 @@ export default function TeachersPage() {
               </label>
               <input
                 type="password"
+                name="teacher_password"
+                autoComplete="new-password"
                 required={!editing}
                 minLength={8}
                 value={form.password}

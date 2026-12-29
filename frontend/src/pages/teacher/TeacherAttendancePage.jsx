@@ -3,22 +3,22 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarCheck, Save } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
 // صفحة تسجيل الحضور والغياب اليومي لطلاب المادة من قبل المعلم
 export default function TeacherAttendancePage() {
   const { courseId } = useParams();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [course, setCourse] = useState(null);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState({ type: '', text: '' });
 
   const fetchAttendance = async (targetDate = date) => {
     setLoading(true);
-    setStatus({ type: '', text: '' });
     try {
       const res = await api.get(`/teacher/courses/${courseId}/attendance`, {
         params: { date: targetDate },
@@ -26,7 +26,7 @@ export default function TeacherAttendancePage() {
       setCourse(res.data.course);
       setRecords(res.data.data || []);
     } catch (err) {
-      setStatus({ type: 'error', text: err.response?.data?.message || 'Failed to load attendance.' });
+      toast.error(err.response?.data?.message || (lang === 'ar' ? 'فشل تحميل سجل الحضور.' : 'Failed to load attendance.'));
     } finally {
       setLoading(false);
     }
@@ -44,7 +44,6 @@ export default function TeacherAttendancePage() {
 
   const handleSave = async () => {
     setSaving(true);
-    setStatus({ type: '', text: '' });
     try {
       await api.post(`/teacher/courses/${courseId}/attendance`, {
         attendance_date: date,
@@ -54,9 +53,9 @@ export default function TeacherAttendancePage() {
           notes: r.notes || null,
         })),
       });
-      setStatus({ type: 'success', text: t('attendanceSaved') });
+      toast.success(t('attendanceSaved'));
     } catch (err) {
-      setStatus({ type: 'error', text: err.response?.data?.message || 'Failed to save attendance.' });
+      toast.error(err.response?.data?.message || (lang === 'ar' ? 'فشل حفظ الحضور.' : 'Failed to save attendance.'));
     } finally {
       setSaving(false);
     }
@@ -109,18 +108,6 @@ export default function TeacherAttendancePage() {
           </button>
         </div>
       </div>
-
-      {status.text && (
-        <div
-          className={`p-3.5 rounded-xl border text-sm ${
-            status.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-              : 'bg-red-50 border-red-200 text-red-700'
-          }`}
-        >
-          {status.text}
-        </div>
-      )}
 
       <div className="bg-white rounded-xl border border-cream-dark shadow-xs overflow-hidden">
         <div className="overflow-x-auto">

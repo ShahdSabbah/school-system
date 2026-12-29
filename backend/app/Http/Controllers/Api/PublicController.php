@@ -8,13 +8,19 @@ use App\Models\Student;
 use App\Models\Teacher;
 use Illuminate\Http\JsonResponse;
 
+/**
+ * عرض الإحصائيات العامة والمواد الفعالة للصفحة الرئيسية.
+ * برمجة وتطوير الباك إند: شهد صباح (Shahd Sabbah)
+ */
 class PublicController extends Controller
 {
     // إرجاع بيانات عامة غير حساسة لعرضها في الصفحة الرئيسية للمدرسة قبل تسجيل الدخول
     public function overview(): JsonResponse
     {
+        // عرض المواد الفعالة فقط في الصفحة الرئيسية كـمواد متاحة للطلاب الجدد
         $courses = Course::with('teacher:id,name,specialization')
             ->withCount('students')
+            ->where('status', 'active')
             ->orderBy('course_code')
             ->get()
             ->map(fn (Course $course): array => [
@@ -33,7 +39,7 @@ class PublicController extends Controller
                 'stats' => [
                     'students_count' => Student::count(),
                     'teachers_count' => Teacher::count(),
-                    'courses_count' => Course::count(),
+                    'courses_count' => Course::where('status', 'active')->count(),
                 ],
                 'courses' => $courses,
             ],

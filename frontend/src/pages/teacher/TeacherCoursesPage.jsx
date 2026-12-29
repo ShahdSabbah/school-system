@@ -7,7 +7,7 @@ import { CardsSkeleton } from '../../components/TableSkeleton';
 
 // الصفحة الرئيسية للمعلم وتعرض المواد المكلف بتدريسها فقط
 export default function TeacherCoursesPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -59,9 +59,16 @@ export default function TeacherCoursesPage() {
               <div className="h-1 bg-burgundy" />
               <div className="p-5 flex-1 flex flex-col">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-burgundy/10 text-burgundy text-xs font-bold">
-                    {course.course_code}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-md bg-burgundy/10 text-burgundy text-xs font-bold">
+                      {course.course_code}
+                    </span>
+                    {course.status === 'disabled' && (
+                      <span className="px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold">
+                        {lang === 'ar' ? 'معطلة' : 'Disabled'}
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs text-espresso-muted tabular-nums">
                     {course.credit_hours} {t('credits')}
                   </span>

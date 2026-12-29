@@ -14,11 +14,13 @@ import {
 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 
 // صفحة المادة الموحدة للطالب بأسلوب Moodle مع تبويبات: نظرة عامة، المذكرات، العلامات، الحضور والغياب
 export default function StudentCourseWorkspace() {
   const { courseId } = useParams();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState('overview');
   const [course, setCourse] = useState(null);
   const [materials, setMaterials] = useState([]);
@@ -72,7 +74,7 @@ export default function StudentCourseWorkspace() {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch {
-      alert('Failed to download file.');
+      toast.error(lang === 'ar' ? 'فشل تحميل الملف.' : 'Failed to download file.');
     } finally {
       setDownloadingId(null);
     }
@@ -141,11 +143,23 @@ export default function StudentCourseWorkspace() {
           <span className="px-2.5 py-0.5 rounded-md bg-gold-light text-burgundy-dark text-xs font-bold">
             {course.course_code}
           </span>
+          {course.status === 'disabled' && (
+            <span className="px-2.5 py-0.5 rounded-full bg-red-500 text-white text-xs font-bold">
+              {lang === 'ar' ? 'معطلة / غير متاحة' : 'Disabled'}
+            </span>
+          )}
           <span className="text-xs text-white/75">
             {course.semester} {course.academic_year} | {course.credit_hours} {t('credits')}
           </span>
         </div>
         <h2 className="font-heading text-2xl sm:text-3xl font-bold">{course.course_name}</h2>
+        {course.status === 'disabled' && (
+          <p className="mt-3 text-xs bg-white/10 border border-white/20 text-white rounded-lg px-3 py-2">
+            {lang === 'ar'
+              ? 'ملاحظة: هذه المادة لم تعد متاحة وتم إيقافها من الإدارة. تبقى سجلاتك وعلاماتك السابقة محفوظة.'
+              : 'Note: This course is no longer available and has been disabled by the administration. Your previous records remain preserved.'}
+          </p>
+        )}
         <p className="inline-flex items-center gap-1.5 text-sm text-white/80 mt-2">
           <GraduationCap className="w-4 h-4 text-gold-light" />
           {course.teacher?.name || t('unassigned')}

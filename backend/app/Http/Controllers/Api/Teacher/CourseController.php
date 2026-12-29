@@ -11,6 +11,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
+/**
+ * عرض المواد المسندة للمعلم وقوائم الطلاب مع التحقق من الملكية.
+ * برمجة وتطوير الباك إند: شهد صباح (Shahd Sabbah)
+ */
 class CourseController extends Controller
 {
     // عرض المواد الدراسية المكلف بتدريسها المعلم الحالي فقط

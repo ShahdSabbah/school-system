@@ -13,6 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * إدارة حسابات وسجلات الطلاب من جهة مدير النظام.
+ * برمجة وتطوير الباك إند: شهد صباح (Shahd Sabbah)
+ */
 class StudentController extends Controller
 {
     // عرض قائمة الطلاب مع دعم البحث والفلترة حسب السنة الدراسية والترقيم
@@ -35,7 +39,9 @@ class StudentController extends Controller
             $query->where('academic_year', $request->input('academic_year'));
         }
 
-        $students = $query->latest()->paginate(10);
+        // السماح بتحديد عدد النتائج في الصفحة (مثلاً للقوائم القابلة للبحث) مع حد أقصى 200
+        $perPage = min(max($request->integer('per_page', 10), 1), 200);
+        $students = $query->latest()->paginate($perPage);
 
         return StudentResource::collection($students);
     }

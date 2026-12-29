@@ -3,11 +3,13 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, FileText } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 
 // صفحة استعراض وتحميل المذكرات التعليمية لمادة الطالب المسجل بها
 export default function StudentMaterialsPage() {
   const { courseId } = useParams();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,7 +39,7 @@ export default function StudentMaterialsPage() {
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch {
-      alert('Failed to download file.');
+      toast.error(lang === 'ar' ? 'فشل تحميل الملف.' : 'Failed to download file.');
     } finally {
       setDownloadingId(null);
     }

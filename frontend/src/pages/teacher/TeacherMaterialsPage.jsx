@@ -3,11 +3,15 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, FileText, Trash2, Upload } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 // صفحة رفع وعرض وحذف المذكرات التعليمية لمادة المعلم
 export default function TeacherMaterialsPage() {
   const { courseId } = useParams();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState('');
@@ -52,7 +56,8 @@ export default function TeacherMaterialsPage() {
       await api.post('/teacher/materials', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setStatus({ type: 'success', text: t('materialUploaded') });
+      toast.success(t('materialUploaded'));
+      setStatus({ type: '', text: '' });
       setTitle('');
       setDescription('');
       setFile(null);
@@ -60,22 +65,30 @@ export default function TeacherMaterialsPage() {
       fetchMaterials();
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setStatus({
-        type: 'error',
-        text: errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Upload failed.',
-      });
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Upload failed.';
+      setStatus({ type: 'error', text: msg });
+      toast.error(msg);
     } finally {
       setUploading(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this material permanently?')) return;
+    const accepted = await confirm({
+      title: lang === 'ar' ? 'حذف المذكرة' : 'Delete Material',
+      message:
+        lang === 'ar'
+          ? 'هل أنت متأكد من حذف هذه المذكرة نهائياً؟'
+          : 'Are you sure you want to delete this material permanently?',
+      confirmText: lang === 'ar' ? 'حذف' : 'Delete',
+    });
+    if (!accepted) return;
     try {
       await api.delete(`/teacher/materials/${id}`);
+      toast.success(lang === 'ar' ? 'تم حذف المذكرة بنجاح.' : 'Material deleted successfully.');
       fetchMaterials();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete material.');
+      toast.error(err.response?.data?.message || 'Failed to delete material.');
     }
   };
 

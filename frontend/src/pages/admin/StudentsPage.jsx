@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import Modal from '../../components/Modal';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
@@ -19,7 +21,9 @@ const emptyForm = {
 
 // صفحة إدارة الطلاب مع البحث والفلترة حسب الصف والترقيم
 export default function StudentsPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [students, setStudents] = useState([]);
   const [meta, setMeta] = useState(null);
   const [page, setPage] = useState(1);
@@ -45,21 +49,19 @@ export default function StudentsPage() {
       setStudents(res.data.data || []);
       setMeta(res.data.meta || null);
     } catch {
-      setError('Failed to load students.');
+      toast.error('Failed to load students.');
     } finally {
       setLoading(false);
     }
   };
 
+  // بحث فوري عند الكتابة مع تأخير بسيط (Debounce) وإعادة الترقيم للصفحة الأولى
   useEffect(() => {
-    fetchStudents(page, search, yearFilter);
-  }, [page, yearFilter]);
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    setPage(1);
-    fetchStudents(1, search, yearFilter);
-  };
+    const timer = window.setTimeout(() => {
+      fetchStudents(page, search, yearFilter);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [page, yearFilter, search]);
 
   const openCreate = () => {
     setEditing(null);
@@ -97,27 +99,40 @@ export default function StudentsPage() {
 
       if (editing) {
         await api.put(`/admin/students/${editing.id}`, payload);
+        toast.success(lang === 'ar' ? 'تم تحديث بيانات الطالب بنجاح.' : 'Student updated successfully.');
       } else {
         await api.post('/admin/students', payload);
+        toast.success(lang === 'ar' ? 'تم إضافة الطالب بنجاح.' : 'Student created successfully.');
       }
 
       setModalOpen(false);
       fetchStudents(page, search, yearFilter);
     } catch (err) {
       const errors = err.response?.data?.errors;
-      setError(errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.');
+      const msg = errors ? Object.values(errors).flat().join(' ') : err.response?.data?.message || 'Save failed.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (student) => {
-    if (!window.confirm(`Delete student "${student.name}"?`)) return;
+    const accepted = await confirm({
+      title: lang === 'ar' ? 'حذف الطالب' : 'Delete Student',
+      message:
+        lang === 'ar'
+          ? `هل أنت متأكد من حذف الطالب "${student.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+          : `Are you sure you want to delete student "${student.name}"? This action cannot be undone.`,
+      confirmText: lang === 'ar' ? 'حذف' : 'Delete',
+    });
+    if (!accepted) return;
     try {
       await api.delete(`/admin/students/${student.id}`);
+      toast.success(lang === 'ar' ? 'تم حذف الطالب بنجاح.' : 'Student deleted successfully.');
       fetchStudents(page, search, yearFilter);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete student.');
+      toast.error(err.response?.data?.message || 'Failed to delete student.');
     }
   };
 
@@ -125,24 +140,19 @@ export default function StudentsPage() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-          <form onSubmit={handleSearch} className="flex items-center gap-2 flex-1 max-w-md">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder={t('searchStudentsPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-lg bg-white border border-cream-dark text-espresso text-sm font-medium hover:border-burgundy/40 hover:text-burgundy transition"
-            >
-              {t('search')}
-            </button>
-          </form>
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder={t('searchStudentsPlaceholder')}
+              value={search}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
+              className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+            />
+          </div>
 
           <select
             value={yearFilter}
@@ -272,7 +282,7 @@ export default function StudentsPage() {
         title={editing ? t('editStudent') : t('addNewStudent')}
         maxWidth="max-w-xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           {error && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
               {error}
@@ -294,6 +304,8 @@ export default function StudentsPage() {
               <label className="block text-sm font-medium mb-1">{t('username')}</label>
               <input
                 type="text"
+                name="student_username"
+                autoComplete="off"
                 required
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
@@ -307,6 +319,8 @@ export default function StudentsPage() {
               <label className="block text-sm font-medium mb-1">{t('email')}</label>
               <input
                 type="email"
+                name="student_email"
+                autoComplete="off"
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -319,6 +333,8 @@ export default function StudentsPage() {
               </label>
               <input
                 type="password"
+                name="student_password"
+                autoComplete="new-password"
                 required={!editing}
                 minLength={8}
                 value={form.password}

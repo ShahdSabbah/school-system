@@ -1,167 +1,363 @@
-import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Plus, Search, Trash2 } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
+import SearchableSelect from '../../components/SearchableSelect';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
-// صفحة تسجيل الطلاب في المواد وإلغاء التسجيل
+// صفحة تسجيل الطلاب في عدة مواد دفعة واحدة مع التحقق من عدم تعارض الجدول
 export default function EnrollmentsPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [enrollments, setEnrollments] = useState([]);
+  const [meta, setMeta] = useState(null);
+  const [page, setPage] = useState(1);
+  const [tableSearch, setTableSearch] = useState('');
+  const [studentEnrollments, setStudentEnrollments] = useState([]);
   const [students, setStudents] = useState([]);
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({
-    student_id: '',
-    course_id: '',
-    semester: 'Fall',
-    academic_year: '2025/2026',
-  });
-  const [status, setStatus] = useState({ type: '', text: '' });
+  const [studentId, setStudentId] = useState('');
+  const [semester, setSemester] = useState('Fall');
+  const [academicYear, setAcademicYear] = useState('2025/2026');
+  const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [saving, setSaving] = useState(false);
 
-  const fetchData = async () => {
+  // جلب قائمة الطلاب وجميع المواد الفعالة لمرة واحدة بدون حد الـ 10
+  useEffect(() => {
+    Promise.all([
+      api.get('/admin/students', { params: { per_page: 200 } }),
+      api.get('/admin/courses', { params: { status: 'active', per_page: 200 } }),
+    ])
+      .then(([stRes, coRes]) => {
+        setStudents(stRes.data.data || []);
+        setCourses(coRes.data.data || []);
+      })
+      .catch(() => {
+        toast.error(lang === 'ar' ? 'فشل تحميل الطلاب أو المواد.' : 'Failed to load students or courses.');
+      });
+  }, []);
+
+  // جلب جدول التسجيلات مع دعم البحث الفوري والترقيم
+  const fetchEnrollments = async (targetPage = page, query = tableSearch) => {
     setLoading(true);
     try {
-      const [enRes, stRes, coRes] = await Promise.all([
-        api.get('/admin/enrollments'),
-        api.get('/admin/students', { params: { page: 1 } }),
-        api.get('/admin/courses'),
-      ]);
+      const enRes = await api.get('/admin/enrollments', {
+        params: {
+          page: targetPage,
+          per_page: 15,
+          search: query || undefined,
+        },
+      });
       setEnrollments(enRes.data.data || []);
-      setStudents(stRes.data.data || []);
-      setCourses(coRes.data.data || []);
+      setMeta(enRes.data.meta || null);
     } catch {
-      setStatus({ type: 'error', text: 'Failed to load enrollments data.' });
+      toast.error(lang === 'ar' ? 'فشل تحميل بيانات التسجيل.' : 'Failed to load enrollments data.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    const timer = window.setTimeout(() => {
+      fetchEnrollments(page, tableSearch);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [page, tableSearch]);
+
+  // جلب جميع تسجيلات الطالب المحدد مباشرة لضمان دقة حالة "مسجل مسبقاً" مهما كبر عدد السجلات
+  const fetchStudentEnrollments = async () => {
+    if (!studentId) {
+      setStudentEnrollments([]);
+      return;
+    }
+    try {
+      const res = await api.get('/admin/enrollments', {
+        params: {
+          student_id: studentId,
+          semester,
+          academic_year: academicYear,
+          per_page: 200,
+        },
+      });
+      setStudentEnrollments(res.data.data || []);
+    } catch {
+      setStudentEnrollments([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchStudentEnrollments();
+  }, [studentId, semester, academicYear]);
+
+  const alreadyEnrolledCourseIds = useMemo(
+    () => new Set(studentEnrollments.map((item) => item.course?.id).filter(Boolean)),
+    [studentEnrollments]
+  );
+
+  // إزالة أي مادة من الاختيار إذا أصبحت مسجلة مسبقاً بعد تغيير الطالب أو الفصل
+  useEffect(() => {
+    setSelectedCourseIds((prev) => prev.filter((id) => !alreadyEnrolledCourseIds.has(id)));
+  }, [alreadyEnrolledCourseIds]);
+
+  const availableCourseIds = useMemo(
+    () => courses.filter((c) => !alreadyEnrolledCourseIds.has(c.id)).map((c) => c.id),
+    [courses, alreadyEnrolledCourseIds]
+  );
+
+  const allAvailableSelected =
+    availableCourseIds.length > 0 && availableCourseIds.every((id) => selectedCourseIds.includes(id));
+
+  const toggleCourse = (courseId) => {
+    if (alreadyEnrolledCourseIds.has(courseId)) return;
+    setSelectedCourseIds((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedCourseIds(allAvailableSelected ? [] : availableCourseIds);
+  };
 
   const handleEnroll = async (e) => {
     e.preventDefault();
-    setSaving(true);
-    setStatus({ type: '', text: '' });
+    if (!studentId) {
+      toast.warning(lang === 'ar' ? 'اختر الطالب أولاً.' : 'Please select a student first.');
+      return;
+    }
+    if (selectedCourseIds.length === 0) {
+      toast.warning(
+        lang === 'ar' ? 'اختر مادة واحدة على الأقل.' : 'Please select at least one course.'
+      );
+      return;
+    }
 
+    setSaving(true);
     try {
-      await api.post('/admin/enrollments', {
-        student_id: Number(form.student_id),
-        course_id: Number(form.course_id),
-        semester: form.semester,
-        academic_year: form.academic_year,
+      const res = await api.post('/admin/enrollments', {
+        student_id: Number(studentId),
+        course_ids: selectedCourseIds,
+        semester,
+        academic_year: academicYear,
       });
-      setStatus({ type: 'success', text: t('studentEnrolledSuccess') });
-      setForm({ ...form, student_id: '', course_id: '' });
-      fetchData();
+      const count = res.data?.enrolled_count ?? selectedCourseIds.length;
+      toast.success(
+        lang === 'ar'
+          ? `تم تسجيل الطالب في ${count} مادة بنجاح.`
+          : res.data?.message || t('studentEnrolledSuccess')
+      );
+      setSelectedCourseIds([]);
+      fetchEnrollments(page, tableSearch);
+      fetchStudentEnrollments();
     } catch (err) {
-      setStatus({
-        type: 'error',
-        text: err.response?.data?.message || 'Failed to enroll student.',
-      });
+      toast.error(err.response?.data?.message || 'Failed to enroll student.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Remove this enrollment?')) return;
+    const accepted = await confirm({
+      title: lang === 'ar' ? 'إلغاء تسجيل الطالب' : 'Remove Enrollment',
+      message:
+        lang === 'ar'
+          ? 'هل أنت متأكد من إلغاء تسجيل الطالب من هذه المادة؟'
+          : 'Are you sure you want to remove this enrollment?',
+      confirmText: lang === 'ar' ? 'إلغاء التسجيل' : 'Remove',
+    });
+    if (!accepted) return;
     try {
       await api.delete(`/admin/enrollments/${id}`);
-      fetchData();
+      toast.success(lang === 'ar' ? 'تم إلغاء التسجيل بنجاح.' : 'Enrollment removed successfully.');
+      fetchEnrollments(page, tableSearch);
+      fetchStudentEnrollments();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to remove enrollment.');
+      toast.error(err.response?.data?.message || 'Failed to remove enrollment.');
     }
   };
 
+  const studentOptions = students.map((s) => ({
+    value: s.id,
+    label: s.name,
+    sublabel: s.email,
+  }));
+
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-xl border border-cream-dark shadow-xs p-6">
-        <h3 className="font-heading text-lg font-bold text-espresso mb-4">{t('enrollStudentInCourse')}</h3>
+      <div className="bg-white rounded-xl border border-cream-dark shadow-xs p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-heading text-lg font-bold text-espresso">
+            {lang === 'ar' ? 'تسجيل طالب في المواد' : t('enrollStudentInCourse')}
+          </h3>
+          {selectedCourseIds.length > 0 && (
+            <span className="px-2.5 py-1 rounded-full bg-burgundy/10 text-burgundy text-xs font-semibold tabular-nums">
+              {lang === 'ar'
+                ? `${selectedCourseIds.length} مادة محددة`
+                : `${selectedCourseIds.length} selected`}
+            </span>
+          )}
+        </div>
 
-        {status.text && (
-          <div
-            className={`mb-4 p-3 rounded-lg text-sm border ${
-              status.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : 'bg-red-50 border-red-200 text-red-700'
-            }`}
-          >
-            {status.text}
+        <form onSubmit={handleEnroll} className="space-y-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-espresso-muted mb-1">{t('student')}</label>
+              <SearchableSelect
+                required
+                options={studentOptions}
+                value={studentId}
+                onChange={setStudentId}
+                placeholder={t('selectStudent')}
+                searchPlaceholder={lang === 'ar' ? 'اكتب اسم الطالب أو الإيميل...' : 'Type student name or email...'}
+                emptyText={lang === 'ar' ? 'لا توجد نتائج مطابقة' : 'No matching students'}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-espresso-muted mb-1">{t('semester')}</label>
+              <select
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
+              >
+                <option value="Fall">{t('fall')}</option>
+                <option value="Spring">{t('spring')}</option>
+                <option value="Summer">{t('summer')}</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-espresso-muted mb-1">{t('academicYear')}</label>
+              <input
+                type="text"
+                required
+                value={academicYear}
+                onChange={(e) => setAcademicYear(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-cream-dark text-sm"
+              />
+            </div>
           </div>
-        )}
 
-        <form onSubmit={handleEnroll} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          {/* شبكة اختيار عدة مواد دفعة واحدة */}
           <div>
-            <label className="block text-xs font-medium text-espresso-muted mb-1">{t('student')}</label>
-            <select
-              required
-              value={form.student_id}
-              onChange={(e) => setForm({ ...form, student_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="text-xs font-medium text-espresso-muted">
+                {lang === 'ar' ? 'اختر المواد الدراسية المتاحة' : 'Select Active Courses'}
+              </label>
+              {availableCourseIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  className="text-xs font-semibold text-burgundy hover:underline cursor-pointer"
+                >
+                  {allAvailableSelected
+                    ? lang === 'ar'
+                      ? 'إلغاء تحديد الكل'
+                      : 'Clear Selection'
+                    : lang === 'ar'
+                      ? 'تحديد الكل'
+                      : 'Select All'}
+                </button>
+              )}
+            </div>
+
+            {courses.length === 0 ? (
+              <p className="text-sm text-espresso-muted py-4 text-center rounded-lg border border-dashed border-cream-dark">
+                {t('noCoursesFound')}
+              </p>
+            ) : (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {courses.map((c) => {
+                  const isEnrolled = alreadyEnrolledCourseIds.has(c.id);
+                  const isSelected = selectedCourseIds.includes(c.id);
+
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={isEnrolled}
+                      onClick={() => toggleCourse(c.id)}
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border text-start transition ${
+                        isEnrolled
+                          ? 'bg-emerald-50/60 border-emerald-200 cursor-not-allowed opacity-80'
+                          : isSelected
+                            ? 'bg-burgundy/5 border-burgundy ring-1 ring-burgundy/30 cursor-pointer'
+                            : 'bg-cream/40 border-cream-dark hover:border-burgundy/40 cursor-pointer'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center border shrink-0 transition ${
+                          isEnrolled
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : isSelected
+                              ? 'bg-burgundy border-burgundy text-white'
+                              : 'bg-white border-cream-dark'
+                        }`}
+                      >
+                        {(isEnrolled || isSelected) && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-burgundy" dir="ltr">
+                            {c.course_code}
+                          </span>
+                          {isEnrolled && (
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-full">
+                              {lang === 'ar' ? 'مسجل' : 'Enrolled'}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-medium text-espresso truncate mt-0.5" dir="ltr">
+                          {c.course_name}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={saving || selectedCourseIds.length === 0}
+              className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-lg bg-burgundy text-white text-sm font-semibold hover:bg-burgundy-dark active:scale-[0.98] disabled:opacity-50 transition cursor-pointer"
             >
-              <option value="">{t('selectStudent')}</option>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              <Plus className="w-4 h-4" />
+              <span>
+                {saving
+                  ? t('enrolling')
+                  : selectedCourseIds.length > 0
+                    ? lang === 'ar'
+                      ? `تسجيل (${selectedCourseIds.length})`
+                      : `Enroll (${selectedCourseIds.length})`
+                    : t('enroll')}
+              </span>
+            </button>
           </div>
-
-          <div>
-            <label className="block text-xs font-medium text-espresso-muted mb-1">{t('course')}</label>
-            <select
-              required
-              value={form.course_id}
-              onChange={(e) => setForm({ ...form, course_id: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
-            >
-              <option value="">{t('selectCourse')}</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.course_code} - {c.course_name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-espresso-muted mb-1">{t('semester')}</label>
-            <select
-              value={form.semester}
-              onChange={(e) => setForm({ ...form, semester: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
-            >
-              <option value="Fall">{t('fall')}</option>
-              <option value="Spring">{t('spring')}</option>
-              <option value="Summer">{t('summer')}</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-espresso-muted mb-1">{t('academicYear')}</label>
-            <input
-              type="text"
-              required
-              value={form.academic_year}
-              onChange={(e) => setForm({ ...form, academic_year: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-cream-dark text-sm"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-burgundy text-white text-sm font-semibold hover:bg-burgundy-dark active:scale-[0.98] disabled:opacity-60 transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{saving ? t('enrolling') : t('enroll')}</span>
-          </button>
         </form>
+      </div>
+
+      {/* بحث فوري وجدول التسجيلات مع ترقيم الصفحات */}
+      <div className="relative w-full sm:max-w-sm">
+        <Search className="w-4 h-4 text-espresso-muted absolute start-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          placeholder={
+            lang === 'ar' ? 'ابحث باسم الطالب أو رمز المادة...' : 'Search by student or course...'
+          }
+          value={tableSearch}
+          onChange={(e) => {
+            setPage(1);
+            setTableSearch(e.target.value);
+          }}
+          className="w-full ps-9 pe-3 py-2 rounded-lg border border-cream-dark bg-white text-sm focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+        />
       </div>
 
       <div className="bg-white rounded-xl border border-cream-dark shadow-xs overflow-hidden">
@@ -192,7 +388,7 @@ export default function EnrollmentsPage() {
                       {item.student?.name}
                       <p className="text-xs text-espresso-muted">{item.student?.email}</p>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-5 py-3.5" dir="ltr">
                       <span className="font-semibold text-burgundy">{item.course?.course_code}</span>{' '}
                       - {item.course?.course_name}
                     </td>
@@ -202,7 +398,7 @@ export default function EnrollmentsPage() {
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}
-                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition"
+                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer"
                         title={t('delete')}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -214,6 +410,35 @@ export default function EnrollmentsPage() {
             </tbody>
           </table>
         </div>
+
+        {meta && meta.last_page > 1 && (
+          <div className="px-5 py-3 border-t border-cream-dark flex items-center justify-between text-sm">
+            <span className="text-espresso-muted">
+              {t('pageOf')
+                .replace('{current}', meta.current_page)
+                .replace('{last}', meta.last_page)
+                .replace('{total}', meta.total)}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={meta.current_page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="px-3 py-1 rounded border border-cream-dark disabled:opacity-40 hover:bg-cream"
+              >
+                {t('previous')}
+              </button>
+              <button
+                type="button"
+                disabled={meta.current_page >= meta.last_page}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-3 py-1 rounded border border-cream-dark disabled:opacity-40 hover:bg-cream"
+              >
+                {t('next')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

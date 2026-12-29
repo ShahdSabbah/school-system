@@ -3,11 +3,13 @@ import { Bell, CheckCircle2, Send } from 'lucide-react';
 import api from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 
 // صفحة إرسال واستعراض الإشعارات المشتركة بين المدير والمعلم
 export default function NotificationsView() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const toast = useToast();
   const isTeacher = user?.role === 'teacher';
 
   const [notifications, setNotifications] = useState([]);
@@ -17,7 +19,6 @@ export default function NotificationsView() {
     title: '',
     message: '',
   });
-  const [status, setStatus] = useState({ type: '', text: '' });
   const [sending, setSending] = useState(false);
 
   const fetchNotifications = async () => {
@@ -26,7 +27,7 @@ export default function NotificationsView() {
       const res = await api.get('/notifications');
       setNotifications(res.data.data || []);
     } catch {
-      setStatus({ type: 'error', text: 'Failed to load notifications.' });
+      toast.error(lang === 'ar' ? 'فشل تحميل الإشعارات.' : 'Failed to load notifications.');
     } finally {
       setLoading(false);
     }
@@ -39,18 +40,15 @@ export default function NotificationsView() {
   const handleSend = async (e) => {
     e.preventDefault();
     setSending(true);
-    setStatus({ type: '', text: '' });
 
     try {
       await api.post('/notifications', form);
-      setStatus({ type: 'success', text: t('announcementSent') });
+      toast.success(t('announcementSent'));
       setForm({ target_role: isTeacher ? 'student' : 'all', title: '', message: '' });
       fetchNotifications();
+      window.dispatchEvent(new Event('notifications:updated'));
     } catch (err) {
-      setStatus({
-        type: 'error',
-        text: err.response?.data?.message || 'Failed to send announcement.',
-      });
+      toast.error(err.response?.data?.message || (lang === 'ar' ? 'فشل إرسال الإشعار.' : 'Failed to send announcement.'));
     } finally {
       setSending(false);
     }
@@ -62,6 +60,7 @@ export default function NotificationsView() {
       setNotifications((prev) =>
         prev.map((item) => (item.id === id ? { ...item, is_read: true } : item))
       );
+      window.dispatchEvent(new Event('notifications:updated'));
     } catch {
       // تجاهل خطأ التحديث غير الحرج
     }
@@ -76,18 +75,6 @@ export default function NotificationsView() {
             <Send className="w-5 h-5 text-burgundy" />
             <h3 className="font-heading text-lg font-bold text-espresso">{t('sendAnnouncement')}</h3>
           </div>
-
-          {status.text && (
-            <div
-              className={`mb-4 p-3 rounded-lg text-sm border ${
-                status.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  : 'bg-red-50 border-red-200 text-red-700'
-              }`}
-            >
-              {status.text}
-            </div>
-          )}
 
           <form onSubmit={handleSend} className="space-y-4">
             <div>

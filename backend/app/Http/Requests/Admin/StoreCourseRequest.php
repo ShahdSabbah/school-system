@@ -24,6 +24,8 @@ class StoreCourseRequest extends FormRequest
             'credit_hours' => ['required', 'integer', 'min:1', 'max:12'],
             // المعلم اختياري عند الإنشاء بشرط وجوده في جدول teachers إذا تم تمريره
             'teacher_id' => ['nullable', 'integer', 'exists:teachers,id'],
+            // حالة المادة اختيارية وعند عدم إرسالها تأخذ القيمة الافتراضية active
+            'status' => ['sometimes', 'in:active,disabled'],
         ];
     }
 }

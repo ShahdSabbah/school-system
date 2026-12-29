@@ -13,6 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * إدارة حسابات وسجلات المعلمين من جهة مدير النظام.
+ * برمجة وتطوير الباك إند: شهد صباح (Shahd Sabbah)
+ */
 class TeacherController extends Controller
 {
     // عرض قائمة المعلمين مع دعم البحث والترقيم (Pagination)
@@ -31,7 +35,9 @@ class TeacherController extends Controller
             });
         }
 
-        $teachers = $query->latest()->paginate(10);
+        // السماح بتحديد عدد النتائج في الصفحة (مثلاً لقائمة تعيين المعلم) مع حد أقصى 200
+        $perPage = min(max($request->integer('per_page', 10), 1), 200);
+        $teachers = $query->latest()->paginate($perPage);
 
         return TeacherResource::collection($teachers);
     }

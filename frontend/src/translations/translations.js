@@ -2,7 +2,7 @@
 export const translations = {
   en: {
     brand: 'School System',
-    university: 'Al-Azhar University - Gaza',
+    university: 'School Management System',
     adminPortal: 'Admin Portal',
     teacherPortal: 'Faculty Portal',
     studentPortal: 'Student Portal',
@@ -234,9 +234,9 @@ export const translations = {
     studentPortalDesc: 'Access your Moodle-style course workspace, schedules, grades, and downloads.',
     featuredCourses: 'Academic Courses',
     featuredCoursesSubtitle: 'Currently active courses across our school curriculum.',
-    contactTitle: 'Al-Azhar University - Gaza',
-    contactSubtitle: 'Faculty of Engineering & Information Technology | Computer Systems Engineering',
-    footerRights: 'Graduation Project 2 - School Management System',
+    contactTitle: 'School Management System',
+    contactSubtitle: 'Unified platform for administrators, teachers, and students.',
+    footerRights: 'School Management System - All rights reserved.',
     // مساحة المادة للطالب (Moodle Workspace)
     openCourse: 'Open Course',
     upcomingSchedule: 'Weekly Schedule Timeline',
@@ -267,7 +267,7 @@ export const translations = {
   },
   ar: {
     brand: 'نظام المدرسة',
-    university: 'جامعة الأزهر - غزة',
+    university: 'نظام إدارة المدرسة',
     adminPortal: 'بوابة المدير',
     teacherPortal: 'بوابة المعلم',
     studentPortal: 'بوابة الطالب',
@@ -499,9 +499,9 @@ export const translations = {
     studentPortalDesc: 'مساحة تعليمية على نمط المودل لاستعراض المواد والمذكرات والعلامات والجدول.',
     featuredCourses: 'المواد الدراسية المتاحة',
     featuredCoursesSubtitle: 'نظرة عامة على المساقات النشطة حالياً في النظام.',
-    contactTitle: 'جامعة الأزهر - غزة',
-    contactSubtitle: 'كلية الهندسة وتكنولوجيا المعلومات | قسم هندسة أنظمة الحاسوب',
-    footerRights: 'مشروع تخرج 2 - نظام إدارة المدرسة',
+    contactTitle: 'نظام إدارة المدرسة',
+    contactSubtitle: 'منصة تعليمية موحدة للإدارة والمعلمين والطلاب.',
+    footerRights: 'نظام إدارة المدرسة - جميع الحقوق محفوظة.',
     // مساحة المادة للطالب (Moodle Workspace)
     openCourse: 'دخول المادة',
     upcomingSchedule: 'الجدول الأسبوعي',
