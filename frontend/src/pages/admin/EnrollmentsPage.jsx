@@ -7,6 +7,9 @@ import { useConfirm } from '../../context/ConfirmContext';
 import SearchableSelect from '../../components/SearchableSelect';
 import { TableSkeleton } from '../../components/TableSkeleton';
 
+// قائمة السنوات الأكاديمية المتاحة للاختيار في نموذج التسجيل
+const ACADEMIC_YEARS = ['2023/2024', '2024/2025', '2025/2026', '2026/2027', '2027/2028'];
+
 // صفحة تسجيل الطلاب في عدة مواد دفعة واحدة مع التحقق من عدم تعارض الجدول
 export default function EnrollmentsPage() {
   const { t, lang } = useLanguage();
@@ -21,7 +24,7 @@ export default function EnrollmentsPage() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [studentId, setStudentId] = useState('');
-  const [semester, setSemester] = useState('Fall');
+  const [semester, setSemester] = useState('Semester 1');
   const [academicYear, setAcademicYear] = useState('2025/2026');
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -239,21 +242,25 @@ export default function EnrollmentsPage() {
                 onChange={(e) => setSemester(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
               >
-                <option value="Fall">{t('fall')}</option>
-                <option value="Spring">{t('spring')}</option>
-                <option value="Summer">{t('summer')}</option>
+                <option value="Semester 1">{t('semester1')}</option>
+                <option value="Semester 2">{t('semester2')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-espresso-muted mb-1">{t('academicYear')}</label>
-              <input
-                type="text"
-                required
+              <select
                 value={academicYear}
                 onChange={(e) => setAcademicYear(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-cream-dark text-sm"
-              />
+                className="w-full px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
+                dir="ltr"
+              >
+                {ACADEMIC_YEARS.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -408,7 +415,13 @@ export default function EnrollmentsPage() {
                       <span className="font-semibold text-burgundy">{item.course?.course_code}</span>{' '}
                       - {item.course?.course_name}
                     </td>
-                    <td className="px-5 py-3.5">{item.semester}</td>
+                    <td className="px-5 py-3.5">
+                      {item.semester === 'Semester 1'
+                        ? t('semester1')
+                        : item.semester === 'Semester 2'
+                          ? t('semester2')
+                          : item.semester}
+                    </td>
                     <td className="px-5 py-3.5 tabular-nums">{item.academic_year}</td>
                     <td className="px-5 py-3.5 text-end">
                       <button

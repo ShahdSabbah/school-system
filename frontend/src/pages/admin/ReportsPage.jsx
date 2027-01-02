@@ -97,9 +97,8 @@ export default function ReportsPage() {
               className="px-3 py-2 rounded-lg border border-cream-dark bg-white text-sm"
             >
               <option value="">{t('allSemesters')}</option>
-              <option value="Fall">{t('fall')}</option>
-              <option value="Spring">{t('spring')}</option>
-              <option value="Summer">{t('summer')}</option>
+              <option value="Semester 1">{t('semester1')}</option>
+              <option value="Semester 2">{t('semester2')}</option>
             </select>
           </div>
 

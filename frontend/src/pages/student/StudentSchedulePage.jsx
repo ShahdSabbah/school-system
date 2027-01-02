@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Clock, GraduationCap, MapPin } from 'lucide-react';
+import { CalendarDays, Clock, GraduationCap, MapPin, Printer } from 'lucide-react';
 import api from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
+import { useAuth } from '../../context/AuthContext';
 import { CardsSkeleton } from '../../components/TableSkeleton';
+import PrintHeader from '../../components/PrintHeader';
 
 const DAY_ORDER = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
-// صفحة الجدول الدراسي الأسبوعي للطالب بتصميم أفقي متناسق بدون فراغات غير متساوية
+// صفحة الجدول الدراسي الأسبوعي للطالب بتصميم أفقي متناسق مع إمكانية الطباعة
 export default function StudentSchedulePage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const { user } = useAuth();
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,6 +43,25 @@ export default function StudentSchedulePage() {
 
   return (
     <div className="space-y-4">
+      <PrintHeader
+        title={lang === 'ar' ? 'الجدول الدراسي الأسبوعي' : 'Weekly Class Schedule'}
+        subtitle={`${user?.profile?.name || user?.username || ''} | ${schedules.length} ${t('slots')}`}
+      />
+
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-espresso-muted tabular-nums">
+          {schedules.length} {t('slots')}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-burgundy text-white text-sm font-semibold hover:bg-burgundy-dark active:scale-[0.98] transition cursor-pointer"
+        >
+          <Printer className="w-4 h-4" />
+          <span>{lang === 'ar' ? 'طباعة الجدول' : 'Print Schedule'}</span>
+        </button>
+      </div>
+
       {grouped.map(({ day, slots }) => (
         <div
           key={day}

@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         DB::transaction(function (): void {
-            $semester = 'Fall';
+            $semester = 'Semester 1';
             $academicYear = '2025/2026';
 
             // 1. حساب مدير النظام
@@ -333,7 +333,7 @@ class DatabaseSeeder extends Seeder
                 'sender_id' => $admin->id,
                 'recipient_id' => null,
                 'target_role' => 'all',
-                'title' => 'Welcome to Fall 2025/2026',
+                'title' => 'Welcome to Semester 1 - 2025/2026',
                 'message' => 'Classes run Saturday through Thursday. Please review your updated weekly schedule.',
                 'is_read' => false,
             ]);

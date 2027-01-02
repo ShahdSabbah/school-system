@@ -204,9 +204,8 @@ export const translations = {
     next: 'Next',
     pageOf: 'Page {current} of {last} ({total} total)',
     langSwitch: 'AR',
-    fall: 'Fall',
-    spring: 'Spring',
-    summer: 'Summer',
+    semester1: 'Semester 1',
+    semester2: 'Semester 2',
     // أيام الأسبوع
     Saturday: 'Saturday',
     Sunday: 'Sunday',
@@ -469,9 +468,8 @@ export const translations = {
     next: 'التالي',
     pageOf: 'صفحة {current} من {last} (الإجمالي {total})',
     langSwitch: 'EN',
-    fall: 'خريف',
-    spring: 'ربيع',
-    summer: 'صيف',
+    semester1: 'الفصل الأول',
+    semester2: 'الفصل الثاني',
     // أيام الأسبوع
     Saturday: 'السبت',
     Sunday: 'الأحد',

@@ -104,8 +104,17 @@ class PortalController extends Controller
         $totals = $grades->whereNotNull('total')->pluck('total');
         $average = $totals->isNotEmpty() ? round((float) $totals->avg(), 2) : null;
 
+        // جلب قائمة السنوات الدراسية التي يملك فيها الطالب علامات لملء فلتر السنة تلقائياً
+        $availableYears = $student->grades()
+            ->select('academic_year')
+            ->distinct()
+            ->orderByDesc('academic_year')
+            ->pluck('academic_year')
+            ->values();
+
         return response()->json([
             'average' => $average,
+            'available_years' => $availableYears,
             'data' => $grades,
         ], 200);
     }

@@ -8,23 +8,33 @@ import PrintHeader from '../../components/PrintHeader';
 
 // صفحة كشف علامات الطالب والمعدل العام مع إمكانية الطباعة
 export default function StudentGradesPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { user } = useAuth();
   const [grades, setGrades] = useState([]);
+  const [availableYears, setAvailableYears] = useState([]);
   const [average, setAverage] = useState(null);
   const [semester, setSemester] = useState('');
+  const [academicYear, setAcademicYear] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
     api
-      .get('/student/my-grades', { params: { semester: semester || undefined } })
+      .get('/student/my-grades', {
+        params: {
+          semester: semester || undefined,
+          academic_year: academicYear || undefined,
+        },
+      })
       .then((res) => {
         setGrades(res.data.data || []);
         setAverage(res.data.average);
+        if (Array.isArray(res.data.available_years)) {
+          setAvailableYears(res.data.available_years);
+        }
       })
       .finally(() => setLoading(false));
-  }, [semester]);
+  }, [semester, academicYear]);
 
   return (
     <div className="space-y-6">
@@ -33,16 +43,29 @@ export default function StudentGradesPage() {
         subtitle={`${user?.profile?.name || user?.username || ''}${average !== null ? ` | ${t('overallAverage')}: ${average}%` : ''}`}
       />
       <div className="no-print flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={academicYear}
+            onChange={(e) => setAcademicYear(e.target.value)}
+            className="px-3.5 py-2 rounded-lg border border-cream-dark bg-white text-sm"
+            dir="ltr"
+          >
+            <option value="">{lang === 'ar' ? 'جميع السنوات' : 'All Years'}</option>
+            {availableYears.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+
           <select
             value={semester}
             onChange={(e) => setSemester(e.target.value)}
             className="px-3.5 py-2 rounded-lg border border-cream-dark bg-white text-sm"
           >
             <option value="">{t('allSemesters')}</option>
-            <option value="Fall">{t('fall')}</option>
-            <option value="Spring">{t('spring')}</option>
-            <option value="Summer">{t('summer')}</option>
+            <option value="Semester 1">{t('semester1')}</option>
+            <option value="Semester 2">{t('semester2')}</option>
           </select>
 
           {average !== null && (
@@ -95,7 +118,12 @@ export default function StudentGradesPage() {
                         - {g.course?.course_name}
                       </td>
                       <td className="px-5 py-3.5 text-espresso-muted">
-                        {g.semester} {g.academic_year}
+                        {g.semester === 'Semester 1'
+                          ? t('semester1')
+                          : g.semester === 'Semester 2'
+                            ? t('semester2')
+                            : g.semester}{' '}
+                        <span dir="ltr">{g.academic_year}</span>
                       </td>
                       <td className="px-5 py-3.5 text-center tabular-nums">{g.midterm ?? '-'}</td>
                       <td className="px-5 py-3.5 text-center tabular-nums">{g.practical ?? '-'}</td>
