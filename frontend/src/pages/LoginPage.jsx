@@ -37,7 +37,7 @@ export default function LoginPage() {
       const routes = {
         admin: '/admin',
         teacher: '/teacher',
-        student: '/student/courses',
+        student: '/student/dashboard',
       };
       navigate(routes[user.role] || '/login', { replace: true });
     } catch (err) {

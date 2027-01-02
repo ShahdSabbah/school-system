@@ -41,10 +41,27 @@ export default function DashboardLayout({ title, subtitleKey, navItems }) {
   useEffect(() => {
     fetchNotifications();
     const handleUpdate = () => fetchNotifications();
+
+    // إيقاف الفحص الدوري عندما يكون تبويب المتصفح مخفياً وتحديثه فور العودة إليه
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchNotifications();
+      }
+    };
+
     window.addEventListener('notifications:updated', handleUpdate);
-    const interval = window.setInterval(fetchNotifications, 30000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // تحديث عدد الإشعارات كل 60 ثانية فقط عندما يكون التبويب مرئياً
+    const interval = window.setInterval(() => {
+      if (!document.hidden) {
+        fetchNotifications();
+      }
+    }, 60000);
+
     return () => {
       window.removeEventListener('notifications:updated', handleUpdate);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.clearInterval(interval);
     };
   }, [fetchNotifications, location.pathname]);
