@@ -134,10 +134,19 @@ class StudentController extends Controller
         ], 200);
     }
 
-    // حذف حساب المستخدم؛ سينحذف سجل الطالب وتسجيلاته وعلاماته تلقائياً
+    // حذف ناعم (Soft Delete) للطالب وحسابه مع إبقاء سجلاته وعلاماته وحضوره محفوظة في قاعدة البيانات
     public function destroy(Student $student): JsonResponse
     {
-        $student->user()->delete();
+        DB::transaction(function () use ($student): void {
+            $user = $student->user;
+            if ($user) {
+                $user->update(['is_active' => false]);
+                $user->tokens()->delete();
+                $user->delete();
+            }
+
+            $student->delete();
+        });
 
         return response()->json([
             'message' => 'Student deleted successfully.',

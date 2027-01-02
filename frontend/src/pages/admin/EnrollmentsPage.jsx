@@ -122,6 +122,14 @@ export default function EnrollmentsPage() {
     setSelectedCourseIds(allAvailableSelected ? [] : availableCourseIds);
   };
 
+  // صياغة عدد المواد بشكل صحيح باللغة العربية (مفرد / مثنى / جمع)
+  const formatCourseCountAr = (count) => {
+    if (count === 1) return 'مادة واحدة';
+    if (count === 2) return 'مادتين';
+    if (count >= 3 && count <= 10) return `${count} مواد`;
+    return `${count} مادة`;
+  };
+
   const handleEnroll = async (e) => {
     e.preventDefault();
     if (!studentId) {
@@ -143,12 +151,20 @@ export default function EnrollmentsPage() {
         semester,
         academic_year: academicYear,
       });
-      const count = res.data?.enrolled_count ?? selectedCourseIds.length;
-      toast.success(
-        lang === 'ar'
-          ? `تم تسجيل الطالب في ${count} مادة بنجاح.`
-          : res.data?.message || t('studentEnrolledSuccess')
-      );
+      const enrolledCount = Number(res.data?.enrolled_count ?? selectedCourseIds.length);
+      const skippedCount = Number(res.data?.skipped_count ?? 0);
+
+      if (lang === 'ar') {
+        const baseMsg = `تم تسجيل الطالب في ${formatCourseCountAr(enrolledCount)} بنجاح.`;
+        const fullMsg =
+          skippedCount > 0
+            ? `${baseMsg} (تم تخطي ${formatCourseCountAr(skippedCount)} مسجلة مسبقاً).`
+            : baseMsg;
+        toast.success(fullMsg);
+      } else {
+        toast.success(res.data?.message || t('studentEnrolledSuccess'));
+      }
+
       setSelectedCourseIds([]);
       fetchEnrollments(page, tableSearch);
       fetchStudentEnrollments();

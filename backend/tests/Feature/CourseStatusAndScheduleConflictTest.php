@@ -124,7 +124,7 @@ class CourseStatusAndScheduleConflictTest extends TestCase
             ->assertOk()
             ->assertJsonPath('disabled', false);
 
-        $this->assertDatabaseMissing('courses', ['id' => $course->id]);
+        $this->assertSoftDeleted('courses', ['id' => $course->id]);
     }
 
     public function test_schedule_prevents_course_teacher_and_room_conflicts(): void

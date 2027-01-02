@@ -73,10 +73,10 @@ class AdminApiTest extends TestCase
             ->assertStatus(200)
             ->assertJsonCount(1, 'data');
 
-        // الحذف يجب أن يزيل سجل المستخدم والمعلم معاً
+        // الحذف الناعم (Soft Delete) يحتفظ بالسجلات في قاعدة البيانات مع تعبئة deleted_at
         $this->deleteJson("/api/admin/teachers/{$teacherId}")->assertStatus(200);
-        $this->assertDatabaseMissing('teachers', ['id' => $teacherId]);
-        $this->assertDatabaseMissing('users', ['id' => $teacher->user_id]);
+        $this->assertSoftDeleted('teachers', ['id' => $teacherId]);
+        $this->assertSoftDeleted('users', ['id' => $teacher->user_id]);
     }
 
     // اختبار إنشاء الطالب ورفض تاريخ ميلاد مستقبلي
@@ -109,7 +109,7 @@ class AdminApiTest extends TestCase
             ->assertJsonCount(1, 'data');
 
         $this->deleteJson("/api/admin/students/{$studentId}")->assertStatus(200);
-        $this->assertDatabaseMissing('students', ['id' => $studentId]);
+        $this->assertSoftDeleted('students', ['id' => $studentId]);
     }
 
     // اختبار إدارة المواد وتعيين المعلم ومنع تكرار تسجيل الطالب في نفس المادة

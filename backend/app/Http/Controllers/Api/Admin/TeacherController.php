@@ -129,10 +129,19 @@ class TeacherController extends Controller
         ], 200);
     }
 
-    // حذف حساب المستخدم؛ سينحذف سجل المعلم تلقائياً بفضل onDelete cascade
+    // حذف ناعم (Soft Delete) للمعلم وحسابه مع إبقاء البيانات المرتبطة محفوظة في قاعدة البيانات
     public function destroy(Teacher $teacher): JsonResponse
     {
-        $teacher->user()->delete();
+        DB::transaction(function () use ($teacher): void {
+            $user = $teacher->user;
+            if ($user) {
+                $user->update(['is_active' => false]);
+                $user->tokens()->delete();
+                $user->delete();
+            }
+
+            $teacher->delete();
+        });
 
         return response()->json([
             'message' => 'Teacher deleted successfully.',

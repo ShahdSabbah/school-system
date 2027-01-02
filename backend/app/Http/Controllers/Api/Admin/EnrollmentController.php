@@ -128,11 +128,13 @@ class EnrollmentController extends Controller
 
             $skippedCount = count($existingCourseIds);
             $enrolledCount = $created->count();
+            $courseWord = $enrolledCount === 1 ? 'course' : 'courses';
+            $skippedWord = $skippedCount === 1 ? 'course was' : 'courses were';
 
             return response()->json([
                 'message' => $skippedCount > 0
-                    ? "Student enrolled in {$enrolledCount} course(s). {$skippedCount} already enrolled course(s) were skipped."
-                    : "Student enrolled in {$enrolledCount} course(s) successfully.",
+                    ? "Student enrolled in {$enrolledCount} {$courseWord}. {$skippedCount} already enrolled {$skippedWord} skipped."
+                    : "Student enrolled in {$enrolledCount} {$courseWord} successfully.",
                 'enrolled_count' => $enrolledCount,
                 'skipped_count' => $skippedCount,
                 'data' => EnrollmentResource::collection($created),
