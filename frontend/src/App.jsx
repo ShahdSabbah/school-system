@@ -26,6 +26,7 @@ import AdminAttendancePage from './pages/admin/AdminAttendancePage';
 import ReportsPage from './pages/admin/ReportsPage';
 import NotificationsView from './pages/shared/NotificationsView';
 import TeacherCoursesPage from './pages/teacher/TeacherCoursesPage';
+import TeacherSchedulePage from './pages/teacher/TeacherSchedulePage';
 import TeacherCourseStudentsPage from './pages/teacher/TeacherCourseStudentsPage';
 import TeacherAttendancePage from './pages/teacher/TeacherAttendancePage';
 import TeacherMaterialsPage from './pages/teacher/TeacherMaterialsPage';
@@ -54,6 +55,7 @@ const adminNavItems = [
 // عناصر القائمة الجانبية لبوابة المعلم
 const teacherNavItems = [
   { to: '/teacher', labelKey: 'myCourses', icon: BookOpen, end: true },
+  { to: '/teacher/schedule', labelKey: 'schedule', icon: CalendarDays },
   { to: '/teacher/notifications', labelKey: 'notifications', icon: Bell },
 ];
 
@@ -113,6 +115,7 @@ export default function App() {
         }
       >
         <Route index element={<TeacherCoursesPage />} />
+        <Route path="schedule" element={<TeacherSchedulePage />} />
         <Route path="courses/:courseId/students" element={<TeacherCourseStudentsPage />} />
         <Route path="courses/:courseId/attendance" element={<TeacherAttendancePage />} />
         <Route path="courses/:courseId/materials" element={<TeacherMaterialsPage />} />
